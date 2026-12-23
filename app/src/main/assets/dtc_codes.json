@@ -1,0 +1,233 @@
+[
+  {
+    "code": "P0101",
+    "title": "Mass Air Flow (MAF) Circuit Range/Performance",
+    "description": "The Mass Air Flow sensor signal is outside the expected range for the current engine RPM and throttle position.",
+    "severity": "Service soon",
+    "likelyParts": ["Mass Air Flow Sensor", "MAF Sensor Cleaner", "Engine Air Filter"]
+  },
+  {
+    "code": "P0102",
+    "title": "Mass Air Flow (MAF) Circuit Low Input",
+    "description": "The MAF sensor voltage is lower than expected, often caused by a dirty sensor, vacuum leak, or wiring issue.",
+    "severity": "Service soon",
+    "likelyParts": ["Mass Air Flow Sensor", "MAF Sensor Cleaner"]
+  },
+  {
+    "code": "P0113",
+    "title": "Intake Air Temperature (IAT) Sensor 1 Circuit High",
+    "description": "The intake air temperature sensor (often integrated into the MAF sensor on Nissans) is reading an open circuit or extreme cold.",
+    "severity": "Service soon",
+    "likelyParts": ["Mass Air Flow Sensor", "Intake Air Temperature Sensor"]
+  },
+  {
+    "code": "P0128",
+    "title": "Coolant Thermostat (Coolant Temp Below Regulating Temperature)",
+    "description": "Engine coolant is taking too long to reach normal operating temperature, usually due to a thermostat stuck open.",
+    "severity": "Service soon",
+    "likelyParts": ["Engine Coolant Thermostat", "Thermostat Gasket"]
+  },
+  {
+    "code": "P0130",
+    "title": "O2 Sensor Circuit (Bank 1 Sensor 1)",
+    "description": "Malfunction in the upstream oxygen sensor circuit on Bank 1.",
+    "severity": "Service soon",
+    "likelyParts": ["Upstream Oxygen Sensor"]
+  },
+  {
+    "code": "P0138",
+    "title": "O2 Sensor Circuit High Voltage (Bank 1 Sensor 2)",
+    "description": "Downstream oxygen sensor voltage is consistently high, indicating a rich condition or faulty rear O2 sensor.",
+    "severity": "Service soon",
+    "likelyParts": ["Downstream Oxygen Sensor"]
+  },
+  {
+    "code": "P0171",
+    "title": "System Too Lean (Bank 1)",
+    "description": "The engine is receiving too much air or too little fuel on Bank 1. Common causes: cracked intake boot, vacuum leak, dirty MAF, or weak fuel pump.",
+    "severity": "Service soon",
+    "likelyParts": ["Air Intake Hose", "Mass Air Flow Sensor", "PCV Valve"]
+  },
+  {
+    "code": "P0174",
+    "title": "System Too Lean (Bank 2)",
+    "description": "The engine is receiving too much air or too little fuel on Bank 2 (V6/V8 engines such as VQ40DE Frontier).",
+    "severity": "Service soon",
+    "likelyParts": ["Air Intake Hose", "Mass Air Flow Sensor", "Intake Manifold Gasket"]
+  },
+  {
+    "code": "P0300",
+    "title": "Random/Multiple Cylinder Misfire Detected",
+    "description": "Multiple cylinders are misfiring. Inspect spark plugs, ignition coils, vacuum leaks, and fuel pressure.",
+    "severity": "Stop driving",
+    "likelyParts": ["Spark Plugs", "Ignition Coil Pack"]
+  },
+  {
+    "code": "P0301",
+    "title": "Cylinder 1 Misfire Detected",
+    "description": "Cylinder 1 is misfiring. Swap ignition coil with another cylinder to verify if the coil or spark plug is at fault.",
+    "severity": "Service soon",
+    "likelyParts": ["Ignition Coil", "Iridium Spark Plug"]
+  },
+  {
+    "code": "P0302",
+    "title": "Cylinder 2 Misfire Detected",
+    "description": "Cylinder 2 is misfiring. Check spark plug, ignition coil, and fuel injector.",
+    "severity": "Service soon",
+    "likelyParts": ["Ignition Coil", "Iridium Spark Plug"]
+  },
+  {
+    "code": "P0303",
+    "title": "Cylinder 3 Misfire Detected",
+    "description": "Cylinder 3 is misfiring. Check spark plug, ignition coil, and fuel injector.",
+    "severity": "Service soon",
+    "likelyParts": ["Ignition Coil", "Iridium Spark Plug"]
+  },
+  {
+    "code": "P0304",
+    "title": "Cylinder 4 Misfire Detected",
+    "description": "Cylinder 4 is misfiring. Check spark plug, ignition coil, and fuel injector.",
+    "severity": "Service soon",
+    "likelyParts": ["Ignition Coil", "Iridium Spark Plug"]
+  },
+  {
+    "code": "P0327",
+    "title": "Knock Sensor 1 Circuit Low (Bank 1)",
+    "description": "Knock sensor signal is lower than expected. Very common on older Nissan V6/4-cyl engines when the sensor or harness degrades.",
+    "severity": "Service soon",
+    "likelyParts": ["Knock Sensor", "Knock Sensor Harness"]
+  },
+  {
+    "code": "P0335",
+    "title": "Crankshaft Position Sensor A Circuit",
+    "description": "Crankshaft position sensor signal is missing or erratic. Can cause hard starting, stalling, or no-start.",
+    "severity": "Stop driving",
+    "likelyParts": ["Crankshaft Position Sensor"]
+  },
+  {
+    "code": "P0340",
+    "title": "Camshaft Position Sensor A Circuit (Bank 1)",
+    "description": "Camshaft position sensor signal fault on Bank 1. Common Nissan failure causing long crank or stalling.",
+    "severity": "Stop driving",
+    "likelyParts": ["Camshaft Position Sensor"]
+  },
+  {
+    "code": "P0420",
+    "title": "Catalyst System Efficiency Below Threshold (Bank 1)",
+    "description": "The catalytic converter on Bank 1 is not storing oxygen efficiently, or an exhaust leak/rear O2 sensor is skewing readings.",
+    "severity": "Safe to drive",
+    "likelyParts": ["Catalytic Converter", "Downstream Oxygen Sensor", "Exhaust Gasket"]
+  },
+  {
+    "code": "P0430",
+    "title": "Catalyst System Efficiency Below Threshold (Bank 2)",
+    "description": "The catalytic converter on Bank 2 is below efficiency threshold (V6/V8 engines).",
+    "severity": "Safe to drive",
+    "likelyParts": ["Catalytic Converter", "Downstream Oxygen Sensor"]
+  },
+  {
+    "code": "P0442",
+    "title": "Evaporative Emission System Leak Detected (Small Leak)",
+    "description": "Small vapor leak in the EVAP system. First check the gas cap seal, then inspect EVAP purge/vent valves.",
+    "severity": "Safe to drive",
+    "likelyParts": ["Gas Cap", "EVAP Vent Control Valve", "EVAP Purge Solenoid"]
+  },
+  {
+    "code": "P0455",
+    "title": "Evaporative Emission System Leak Detected (Large Leak)",
+    "description": "Large EVAP vapor leak. Often a loose/cracked gas cap or disconnected EVAP hose.",
+    "severity": "Safe to drive",
+    "likelyParts": ["Gas Cap", "EVAP Vent Control Valve"]
+  },
+  {
+    "code": "P0456",
+    "title": "Evaporative Emission System Leak Detected (Very Small Leak)",
+    "description": "Very small EVAP leak. Inspect gas cap gasket and charcoal canister vent valve.",
+    "severity": "Safe to drive",
+    "likelyParts": ["Gas Cap", "EVAP Canister Vent Solenoid"]
+  },
+  {
+    "code": "P0507",
+    "title": "Idle Air Control System RPM Higher Than Expected",
+    "description": "Engine idle speed is higher than target. Often caused by vacuum leak or dirty throttle body needing idle air volume relearn.",
+    "severity": "Service soon",
+    "likelyParts": ["Throttle Body Cleaner", "Throttle Body Gasket", "PCV Valve"]
+  },
+  {
+    "code": "P0700",
+    "title": "Transmission Control System (MIL Request)",
+    "description": "The Transmission Control Module (TCM) has stored a fault and requested the Check Engine Light.",
+    "severity": "Service soon",
+    "likelyParts": ["Transmission Fluid", "Transmission Speed Sensor"]
+  },
+  {
+    "code": "P0725",
+    "title": "Engine Speed Input Circuit",
+    "description": "TCM is not receiving a valid engine RPM signal from the ECM/crank sensor.",
+    "severity": "Service soon",
+    "likelyParts": ["Crankshaft Position Sensor"]
+  },
+  {
+    "code": "P1148",
+    "title": "Nissan: Closed Loop Control Function (Bank 1)",
+    "description": "Nissan-specific code indicating the ECM cannot enter closed-loop fuel control, frequently paired with an upstream A/F or O2 sensor fault.",
+    "severity": "Service soon",
+    "likelyParts": ["Air Fuel Ratio Sensor", "Upstream Oxygen Sensor"]
+  },
+  {
+    "code": "P1168",
+    "title": "Nissan: Closed Loop Control Function (Bank 2)",
+    "description": "Nissan-specific code indicating Bank 2 cannot enter closed-loop fuel control, typically caused by Bank 2 upstream A/F sensor.",
+    "severity": "Service soon",
+    "likelyParts": ["Air Fuel Ratio Sensor"]
+  },
+  {
+    "code": "P1217",
+    "title": "Nissan: Engine Over Temperature (Overheating)",
+    "description": "Engine coolant temperature exceeded safe threshold. Stop immediately and check coolant level, radiator fans, and thermostat.",
+    "severity": "Stop driving",
+    "likelyParts": ["Engine Coolant", "Thermostat", "Radiator Cap", "Cooling Fan"]
+  },
+  {
+    "code": "P1444",
+    "title": "Nissan: EVAP Canister Purge Volume Control Solenoid Valve",
+    "description": "EVAP purge volume control solenoid valve circuit or stuck valve fault on Nissan vehicles.",
+    "severity": "Safe to drive",
+    "likelyParts": ["EVAP Purge Volume Control Valve"]
+  },
+  {
+    "code": "P1564",
+    "title": "Nissan: ASCD Steering Switch",
+    "description": "Cruise control (ASCD) steering wheel switch resistance out of range, often due to clock spring or switch wear.",
+    "severity": "Safe to drive",
+    "likelyParts": ["Cruise Control Switch", "Clock Spring"]
+  },
+  {
+    "code": "P1701",
+    "title": "Nissan: Transmission Control Module Power Supply",
+    "description": "Loss of backup battery power to the TCM or weak battery/ground connection.",
+    "severity": "Service soon",
+    "likelyParts": ["Car Battery", "Battery Terminal"]
+  },
+  {
+    "code": "P1715",
+    "title": "Nissan: Input Speed Sensor (Turbine) Circuit",
+    "description": "CVT/automatic transmission primary/input speed sensor fault.",
+    "severity": "Service soon",
+    "likelyParts": ["Transmission Input Speed Sensor", "Nissan NS-3 CVT Fluid"]
+  },
+  {
+    "code": "P1778",
+    "title": "Nissan: Step Motor Function (CVT)",
+    "description": "Nissan CVT step motor fault affecting pulley ratio control. Check CVT fluid level/condition and step motor.",
+    "severity": "Stop driving",
+    "likelyParts": ["CVT Step Motor", "Nissan NS-3 CVT Fluid"]
+  },
+  {
+    "code": "P1800",
+    "title": "Nissan: VIAS Control Solenoid Valve Circuit",
+    "description": "Variable Induction Air Control (VIAS) solenoid valve circuit fault on Nissan V6 engines (e.g., Frontier/Altima V6).",
+    "severity": "Safe to drive",
+    "likelyParts": ["VIAS Control Solenoid Valve"]
+  }
+]
