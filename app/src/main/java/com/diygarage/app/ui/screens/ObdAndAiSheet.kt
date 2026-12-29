@@ -217,7 +217,11 @@ fun ObdDiagnosticsTab(
     val context = LocalContext.current
     val stage by viewModel.bleStage.collectAsStateWithLifecycle()
     val statusMsg by viewModel.bleStatusMessage.collectAsStateWithLifecycle()
-    val telemetry by viewModel.liveTelemetry.collectAsStateWithLifecycle()
+    val telemetryMap by viewModel.liveTelemetryByVehicle.collectAsStateWithLifecycle()
+    val telemetry = telemetryMap[vehicle.id]
+    val connectedMac by viewModel.connectedMac.collectAsStateWithLifecycle()
+    val isThisVehicleConnected = vehicle.obdMacAddress.isNotBlank() &&
+        connectedMac.equals(vehicle.obdMacAddress, ignoreCase = true)
     val geminiResult by viewModel.geminiDiagnosis.collectAsStateWithLifecycle()
     val chatHistory by viewModel.chatHistory.collectAsStateWithLifecycle()
     val isBusy by viewModel.isBusy.collectAsStateWithLifecycle()
@@ -239,8 +243,8 @@ fun ObdDiagnosticsTab(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         ObdConnectionStatusBar(
-            stage = stage,
-            statusMessage = statusMsg,
+            stage = if (isThisVehicleConnected || telemetry != null || vehicle.obdMacAddress.isNotBlank()) stage else com.diygarage.app.obd2.ObdConnectionStage.IDLE,
+            statusMessage = if (vehicle.obdMacAddress.isBlank()) "No OBD2 adapter paired to ${vehicle.nickname}" else statusMsg,
             hasPairedMac = vehicle.obdMacAddress.isNotBlank(),
             onRetry = { viewModel.connectAndPollSelectedVehicle() }
         )

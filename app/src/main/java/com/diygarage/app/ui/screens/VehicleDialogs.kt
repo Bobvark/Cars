@@ -669,3 +669,149 @@ fun AddCustomTaskDialog(
         }
     )
 }
+
+
+@Composable
+fun EditVehicleDialog(
+    vehicle: VehicleEntity,
+    viewModel: GarageViewModel,
+    onDismiss: () -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    var nickname by remember { mutableStateOf(vehicle.nickname) }
+    var vin by remember { mutableStateOf(vehicle.vin) }
+    var yearStr by remember { mutableStateOf(vehicle.year.toString()) }
+    var make by remember { mutableStateOf(vehicle.make) }
+    var model by remember { mutableStateOf(vehicle.model) }
+    var engine by remember { mutableStateOf(vehicle.engine) }
+    var odometerStr by remember { mutableStateOf(vehicle.currentOdometer.toString()) }
+    var notes by remember { mutableStateOf(vehicle.diyNotes) }
+    var loading by remember { mutableStateOf(false) }
+    var statusMsg by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Edit Vehicle") },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                statusMsg?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                }
+
+                OutlinedTextField(
+                    value = nickname,
+                    onValueChange = { nickname = it },
+                    label = { Text("Nickname * (e.g. Automatic Versa)") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = vin,
+                    onValueChange = { vin = it.uppercase() },
+                    label = { Text("VIN (17 chars)") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+                OutlinedButton(
+                    onClick = {
+                        scope.launch {
+                            loading = true
+                            val res = viewModel.decodeVin(vin)
+                            loading = false
+                            res.onSuccess { d ->
+                                d.year?.let { yearStr = it.toString() }
+                                if (d.make.isNotBlank()) make = d.make
+                                if (d.model.isNotBlank()) model = d.model
+                                if (d.engine.isNotBlank()) engine = d.engine
+                                statusMsg = "Decoded VIN via NHTSA vPIC"
+                            }.onFailure {
+                                statusMsg = "VIN lookup failed: ${it.message}"
+                            }
+                        }
+                    },
+                    enabled = vin.trim().length == 17 && !loading,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("1-Tap NHTSA VIN Lookup")
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = yearStr,
+                        onValueChange = { yearStr = it },
+                        label = { Text("Year *") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.weight(1f),
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = odometerStr,
+                        onValueChange = { odometerStr = it },
+                        label = { Text("Odometer") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.weight(1f),
+                        singleLine = true
+                    )
+                }
+                OutlinedTextField(
+                    value = make,
+                    onValueChange = { make = it },
+                    label = { Text("Make *") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = model,
+                    onValueChange = { model = it },
+                    label = { Text("Model *") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = engine,
+                    onValueChange = { engine = it },
+                    label = { Text("Engine") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = notes,
+                    onValueChange = { notes = it },
+                    label = { Text("DIY Notes") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    viewModel.updateVehicle(
+                        vehicle.copy(
+                            nickname = nickname.trim().ifBlank { "$make $model".trim() },
+                            vin = vin.trim().uppercase(),
+                            year = yearStr.toIntOrNull() ?: vehicle.year,
+                            make = make.trim(),
+                            model = model.trim(),
+                            engine = engine.trim(),
+                            currentOdometer = odometerStr.toIntOrNull() ?: vehicle.currentOdometer,
+                            diyNotes = notes.trim()
+                        )
+                    )
+                    onDismiss()
+                },
+                enabled = make.isNotBlank() && model.isNotBlank()
+            ) {
+                Text("Save")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
+}

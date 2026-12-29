@@ -276,6 +276,7 @@ private fun VehicleDetailPane(
     var selectedSubTab by remember { mutableIntStateOf(0) }
     var activeJobCardTask by remember { mutableStateOf<MaintenanceTaskEntity?>(null) }
     var showEditSpecs by remember { mutableStateOf(false) }
+    var showEditVehicle by remember { mutableStateOf(false) }
     var showEditOdo by remember { mutableStateOf(false) }
     var showPairBle by remember { mutableStateOf(false) }
     var showAddTask by remember { mutableStateOf(false) }
@@ -305,6 +306,9 @@ private fun VehicleDetailPane(
                 }
             }
             Row {
+                IconButton(onClick = { showEditVehicle = true }) {
+                    Icon(Icons.Default.Edit, contentDescription = "Edit Vehicle")
+                }
                 IconButton(onClick = { viewModel.archiveVehicle(vehicle.id, !vehicle.isArchived) }) {
                     Icon(
                         if (vehicle.isArchived) Icons.Default.Unarchive else Icons.Default.Archive,
@@ -394,6 +398,14 @@ private fun VehicleDetailPane(
             existingSpec = spec,
             viewModel = viewModel,
             onDismiss = { showEditSpecs = false }
+        )
+    }
+
+    if (showEditVehicle) {
+        EditVehicleDialog(
+            vehicle = vehicle,
+            viewModel = viewModel,
+            onDismiss = { showEditVehicle = false }
         )
     }
 

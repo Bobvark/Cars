@@ -109,8 +109,8 @@ class GarageViewModel @Inject constructor(
     val discoveredBleDevices: StateFlow<List<DiscoveredBleDevice>> = bleManager.discoveredDevices
     val connectedMac: StateFlow<String?> = bleManager.connectedMac
 
-    private val _liveTelemetry = MutableStateFlow<ObdLiveTelemetry?>(null)
-    val liveTelemetry: StateFlow<ObdLiveTelemetry?> = _liveTelemetry.asStateFlow()
+    private val _liveTelemetryByVehicle = MutableStateFlow<Map<Long, ObdLiveTelemetry>>(emptyMap())
+    val liveTelemetryByVehicle: StateFlow<Map<Long, ObdLiveTelemetry>> = _liveTelemetryByVehicle.asStateFlow()
 
     // UI transient states
     private val _snackbarMessage = MutableStateFlow<String?>(null)
@@ -162,6 +162,10 @@ class GarageViewModel @Inject constructor(
     }
 
     fun selectVehicle(vehicleId: Long?) {
+        if (_selectedVehicleId.value != vehicleId) {
+            _geminiDiagnosis.value = null
+            _chatHistory.value = emptyList()
+        }
         _selectedVehicleId.value = vehicleId
     }
 
@@ -357,7 +361,6 @@ class GarageViewModel @Inject constructor(
 
             val telemetryRes = bleManager.pollFullTelemetry()
             telemetryRes.onSuccess { telemetry ->
-                _liveTelemetry.value = telemetry
                 // Secondary VIN verification via Mode 09 PID 02
                 val matchedByVin = telemetry.vin?.let { repository.getVehicleByVin(it) }
                 val activeVehicle = matchedByVin ?: repository.getVehicleById(vehicleId)
@@ -367,6 +370,12 @@ class GarageViewModel @Inject constructor(
                 }
 
                 val targetVehicleId = activeVehicle?.id ?: vehicleId
+                _liveTelemetryByVehicle.value = _liveTelemetryByVehicle.value + (targetVehicleId to telemetry)
+
+                // Save OBD2-read VIN onto vehicle if its VIN was blank
+                if (activeVehicle != null && activeVehicle.vin.isBlank() && !telemetry.vin.isNullOrBlank()) {
+                    repository.updateVehicle(activeVehicle.copy(vin = telemetry.vin))
+                }
                 val allCodes = (telemetry.storedDtcs + telemetry.pendingDtcs).distinct()
 
                 // Urgent alerts for DTCs, overheating coolant, or low battery/alternator voltage
@@ -422,7 +431,11 @@ class GarageViewModel @Inject constructor(
                 if (latest != null) {
                     repository.updateDiagnosticSnapshot(latest.copy(wasCleared = true))
                 }
-                _liveTelemetry.value = _liveTelemetry.value?.copy(storedDtcs = emptyList(), pendingDtcs = emptyList())
+                _liveTelemetryByVehicle.value[vehicleId]?.let { current ->
+                    _liveTelemetryByVehicle.value = _liveTelemetryByVehicle.value + (
+                        vehicleId to current.copy(storedDtcs = emptyList(), pendingDtcs = emptyList())
+                    )
+                }
                 _snackbarMessage.value = "Freeze frame saved & trouble codes cleared"
             }.onFailure {
                 _snackbarMessage.value = "Failed to clear codes: ${it.message}"
