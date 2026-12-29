@@ -249,6 +249,23 @@ fun ObdDiagnosticsTab(
             onRetry = { viewModel.connectAndPollSelectedVehicle() }
         )
 
+        if (vehicle.obdMacAddress.isNotBlank()) {
+            OutlinedButton(
+                onClick = { viewModel.pullCarInfoFromObd2(vehicle) },
+                enabled = !isBusy,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Pull Car Info (OBD2 VIN + NHTSA Lookup)")
+            }
+        }
+        if (vehicle.vin.isNotBlank()) {
+            Text(
+                "VIN: ${vehicle.vin}",
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+
         // Battery & Alternator Voltage + I/M Readiness + Trip Distance
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val volt = telemetry?.batteryVoltage ?: latestSnapshot?.batteryVoltage

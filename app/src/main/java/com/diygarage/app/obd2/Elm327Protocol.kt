@@ -141,10 +141,35 @@ object Elm327Protocol {
     }
 
     fun parseVin(raw: String): String? {
-        val cleaned = normalizeHex(raw)
-        if (cleaned.isEmpty() || raw.contains("NO DATA", ignoreCase = true)) return null
-        val marker = cleaned.indexOf("4902")
-        val payload = if (marker >= 0) cleaned.substring(marker + 6) else cleaned
+        if (raw.isBlank() || raw.contains("NO DATA", ignoreCase = true)) return null
+
+        // Handle ELM327 multi-line ISO 15765-4 CAN responses:
+        // e.g. "014\r0: 49 02 01 33 4E 31 \r1: 43 4E 37 41 50 38 47 \r2: 4C ..."
+        val hexPayload = raw.lines()
+            .map { it.trim().replace(">", "") }
+            .filter { it.isNotEmpty() }
+            .mapNotNull { line ->
+                val withoutFrameIdx = line.replace(Regex("""^\d+:"""), "").trim()
+                val hexOnly = withoutFrameIdx.filter { it in '0'..'9' || it in 'A'..'F' || it in 'a'..'f' }.uppercase()
+                // Skip standalone 3-char ISO-TP byte-count header lines like "014"
+                if (hexOnly.length == 3 && !line.contains(":")) null else hexOnly
+            }
+            .joinToString("")
+
+        if (hexPayload.isEmpty()) return null
+        val marker = hexPayload.indexOf("4902")
+        val payload = if (marker >= 0) {
+            // Skip "4902" + 1-byte frame/count byte (e.g. "01")
+            val afterMarker = hexPayload.substring(marker + 4)
+            if (afterMarker.length >= 2 && afterMarker.substring(0, 2) in listOf("01", "02", "03", "04")) {
+                afterMarker.substring(2)
+            } else {
+                afterMarker
+            }
+        } else {
+            hexPayload
+        }
+
         val chars = StringBuilder()
         var i = 0
         while (i + 1 < payload.length) {
@@ -154,8 +179,9 @@ object Elm327Protocol {
                 chars.append(byteVal.toChar())
             }
         }
-        val candidate = chars.toString().filter { it.isLetterOrDigit() }
-        return candidate.takeIf { it.length >= 17 }?.takeLast(17)
+        val candidate = chars.toString().filter { it.isLetterOrDigit() }.uppercase()
+        val vinMatch = Regex("""[A-HJ-NPR-Z0-9]{17}""").find(candidate)
+        return vinMatch?.value ?: candidate.takeIf { it.length >= 17 }?.takeLast(17)
     }
 
     private fun extractPidBytes(raw: String, expectedHeader: List<String>, minBytes: Int): List<Int>? {

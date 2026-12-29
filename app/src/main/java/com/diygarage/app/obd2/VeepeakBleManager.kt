@@ -221,9 +221,31 @@ class VeepeakBleManager @Inject constructor(
                 delay(80)
             }
 
+            sendCommand("ATAL", 2000L)
+
             _stage.value = ObdConnectionStage.READING_ECU
             _statusMessage.value = "Reading ECU..."
             Result.success(Unit)
+        }
+    }
+
+    suspend fun readVinFromEcu(): Result<String> = withContext(Dispatchers.IO) {
+        if (gatt == null || writeChar == null) {
+            return@withContext Result.failure(IllegalStateException("Dongle not connected"))
+        }
+        _stage.value = ObdConnectionStage.READING_ECU
+        _statusMessage.value = "Reading VIN (Mode 09 02)..."
+        val raw = sendCommand("0902", 5000L).getOrElse {
+            _stage.value = ObdConnectionStage.READY
+            return@withContext Result.failure(it)
+        }
+        _stage.value = ObdConnectionStage.READY
+        _statusMessage.value = "Ready"
+        val parsed = Elm327Protocol.parseVin(raw)
+        if (parsed != null) {
+            Result.success(parsed)
+        } else {
+            Result.failure(IllegalStateException("ECU did not return a valid 17-char VIN (raw: ${raw.trim().take(60)})"))
         }
     }
 
@@ -234,7 +256,7 @@ class VeepeakBleManager @Inject constructor(
         _stage.value = ObdConnectionStage.READING_ECU
         _statusMessage.value = "Reading ECU & Trouble Codes..."
 
-        val vin = sendCommand("0902", 4000L).getOrNull()?.let { Elm327Protocol.parseVin(it) }
+        val vin = sendCommand("0902", 5000L).getOrNull()?.let { Elm327Protocol.parseVin(it) }
         val rpm = sendCommand("010C", 2500L).getOrNull()?.let { Elm327Protocol.parseRpm(it) }
         val coolant = sendCommand("0105", 2500L).getOrNull()?.let { Elm327Protocol.parseCoolantTempC(it) }
         val speed = sendCommand("010D", 2500L).getOrNull()?.let { Elm327Protocol.parseSpeedKmh(it) }

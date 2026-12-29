@@ -447,6 +447,52 @@ class GarageViewModel @Inject constructor(
         bleManager.disconnect()
     }
 
+    fun pullCarInfoFromObd2(vehicle: VehicleEntity) {
+        if (vehicle.obdMacAddress.isBlank()) {
+            _snackbarMessage.value = "Pair a Veepeak OBD2 adapter to ${vehicle.nickname} first."
+            return
+        }
+        viewModelScope.launch {
+            _isBusy.value = true
+            try {
+                val connRes = bleManager.connectAndInitialize(vehicle.obdMacAddress)
+                if (connRes.isFailure) {
+                    _snackbarMessage.value = "OBD2 connection failed: ${connRes.exceptionOrNull()?.message}"
+                    return@launch
+                }
+
+                val vinRes = bleManager.readVinFromEcu()
+                val vin = vinRes.getOrElse { err ->
+                    _snackbarMessage.value = "Could not read VIN from ECU: ${err.message}"
+                    return@launch
+                }
+
+                // Save VIN immediately even if offline
+                var updatedVehicle = vehicle.copy(vin = vin)
+                repository.updateVehicle(updatedVehicle)
+
+                // Now decode Year/Make/Model/Engine via NHTSA vPIC
+                val nhtsaRes = repository.decodeVin(vin)
+                nhtsaRes.onSuccess { decoded ->
+                    updatedVehicle = updatedVehicle.copy(
+                        year = decoded.year ?: updatedVehicle.year,
+                        make = decoded.make.ifBlank { updatedVehicle.make },
+                        model = decoded.model.ifBlank { updatedVehicle.model },
+                        engine = decoded.engine.ifBlank { updatedVehicle.engine }
+                    )
+                    repository.updateVehicle(updatedVehicle)
+                    _snackbarMessage.value =
+                        "Pulled VIN $vin → ${updatedVehicle.year} ${updatedVehicle.make} ${updatedVehicle.model} (${updatedVehicle.engine})"
+                }.onFailure { err ->
+                    _snackbarMessage.value =
+                        "Saved VIN $vin from OBD2 (NHTSA lookup offline/failed: ${err.message})"
+                }
+            } finally {
+                _isBusy.value = false
+            }
+        }
+    }
+
     fun lookupDtc(code: String): DtcEntry = repository.lookupDtc(code)
 
     // --- Gemini AI Diagnostic Assistant ---
