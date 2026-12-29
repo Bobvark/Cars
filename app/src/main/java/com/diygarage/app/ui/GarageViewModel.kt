@@ -139,9 +139,20 @@ class GarageViewModel @Inject constructor(
         }
         viewModelScope.launch {
             ObdAutoConnectBus.pendingVehicleId.collect { (vehicleId, mac) ->
-                _selectedVehicleId.value = vehicleId
-                _selectedTab.value = AppTab.GARAGE
-                connectAndPollVehicle(vehicleId, mac)
+                val activeMac = bleManager.connectedMac.value
+                val currentStage = bleManager.stage.value
+                val alreadyBusyOrConnected = activeMac.equals(mac, ignoreCase = true) &&
+                    currentStage in setOf(
+                        ObdConnectionStage.CONNECTING,
+                        ObdConnectionStage.CONNECTED_TO_DONGLE,
+                        ObdConnectionStage.READING_ECU,
+                        ObdConnectionStage.READY
+                    )
+                if (!alreadyBusyOrConnected) {
+                    _selectedVehicleId.value = vehicleId
+                    _selectedTab.value = AppTab.GARAGE
+                    connectAndPollVehicle(vehicleId, mac)
+                }
             }
         }
     }

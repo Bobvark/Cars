@@ -86,6 +86,7 @@ class VeepeakBleManager @Inject constructor(
     private var notifyChar: BluetoothGattCharacteristic? = null
 
     private val commandMutex = Mutex()
+    private val connectionMutex = Mutex()
     private val responseBuffer = StringBuilder()
     private var pendingResponse: CompletableDeferred<String>? = null
     private var connectDeferred: CompletableDeferred<Boolean>? = null
@@ -155,56 +156,75 @@ class VeepeakBleManager @Inject constructor(
 
     @SuppressLint("MissingPermission")
     suspend fun connectAndInitialize(macAddress: String): Result<Unit> = withContext(Dispatchers.IO) {
-        val btAdapter = adapter
-        if (btAdapter == null || !btAdapter.isEnabled) {
-            _stage.value = ObdConnectionStage.ERROR
-            _statusMessage.value = "Bluetooth is off. Turn on Bluetooth and tap Retry."
-            return@withContext Result.failure(IllegalStateException("Bluetooth disabled"))
-        }
-        stopScan()
-        disconnect()
-
-        _stage.value = ObdConnectionStage.CONNECTING
-        _statusMessage.value = "Connecting to $macAddress..."
-
-        val device: BluetoothDevice = try {
-            btAdapter.getRemoteDevice(macAddress.uppercase())
-        } catch (e: IllegalArgumentException) {
-            _stage.value = ObdConnectionStage.ERROR
-            _statusMessage.value = "Invalid Bluetooth MAC address: $macAddress"
-            return@withContext Result.failure(e)
-        }
-
-        val readyDeferred = CompletableDeferred<Boolean>()
-        connectDeferred = readyDeferred
-
-        gatt = device.connectGatt(context, false, gattCallback, BluetoothDevice.TRANSPORT_LE)
-        val connected = withTimeoutOrNull(12_000L) { readyDeferred.await() } ?: false
-
-        if (!connected) {
-            disconnect()
-            _stage.value = ObdConnectionStage.ERROR
-            _statusMessage.value = "Could not connect to Veepeak ($macAddress). Verify ignition is ON and no other OBD2 app is connected."
-            return@withContext Result.failure(IllegalStateException("BLE GATT connection timeout"))
-        }
-
-        _connectedMac.value = macAddress.uppercase()
-        _stage.value = ObdConnectionStage.CONNECTED_TO_DONGLE
-        _statusMessage.value = "Connected to Dongle — Initializing ELM327..."
-
-        for (cmd in Elm327Protocol.INIT_COMMANDS) {
-            val res = sendCommand(cmd, timeoutMs = 3000L)
-            if (res.isFailure) {
+        connectionMutex.withLock {
+            val btAdapter = adapter
+            if (btAdapter == null || !btAdapter.isEnabled) {
                 _stage.value = ObdConnectionStage.ERROR
-                _statusMessage.value = "ELM327 init failed on $cmd. Verify ignition is ON and retry."
-                return@withContext Result.failure(res.exceptionOrNull() ?: IllegalStateException("Init failed"))
+                _statusMessage.value = "Bluetooth is off. Turn on Bluetooth and tap Retry."
+                return@withContext Result.failure(IllegalStateException("Bluetooth disabled"))
             }
-            delay(80)
-        }
+            stopScan()
 
-        _stage.value = ObdConnectionStage.READING_ECU
-        _statusMessage.value = "Reading ECU..."
-        Result.success(Unit)
+            val device: BluetoothDevice = try {
+                btAdapter.getRemoteDevice(macAddress.uppercase())
+            } catch (e: IllegalArgumentException) {
+                _stage.value = ObdConnectionStage.ERROR
+                _statusMessage.value = "Invalid Bluetooth MAC address: $macAddress"
+                return@withContext Result.failure(e)
+            }
+
+            // Reuse existing live GATT connection if already connected to this exact Veepeak
+            val isAlreadyConnected = gatt != null &&
+                writeChar != null &&
+                _connectedMac.value.equals(macAddress, ignoreCase = true) &&
+                bluetoothManager?.getConnectionState(device, BluetoothProfile.GATT) == BluetoothProfile.STATE_CONNECTED
+
+            if (isAlreadyConnected) {
+                _stage.value = ObdConnectionStage.READING_ECU
+                _statusMessage.value = "Reusing active connection — Reading ECU..."
+                return@withContext Result.success(Unit)
+            }
+
+            if (gatt != null) {
+                disconnect()
+                // Give Veepeak BLE peripheral time to release link and resume advertising
+                delay(500L)
+            }
+
+            _stage.value = ObdConnectionStage.CONNECTING
+            _statusMessage.value = "Connecting to $macAddress..."
+
+            val readyDeferred = CompletableDeferred<Boolean>()
+            connectDeferred = readyDeferred
+
+            gatt = device.connectGatt(context, false, gattCallback, BluetoothDevice.TRANSPORT_LE)
+            val connected = withTimeoutOrNull(15_000L) { readyDeferred.await() } ?: false
+
+            if (!connected) {
+                disconnect()
+                _stage.value = ObdConnectionStage.ERROR
+                _statusMessage.value = "Could not connect to Veepeak ($macAddress). Verify ignition is ON and no other OBD2 app is connected."
+                return@withContext Result.failure(IllegalStateException("BLE GATT connection timeout"))
+            }
+
+            _connectedMac.value = macAddress.uppercase()
+            _stage.value = ObdConnectionStage.CONNECTED_TO_DONGLE
+            _statusMessage.value = "Connected to Dongle — Initializing ELM327..."
+
+            for (cmd in Elm327Protocol.INIT_COMMANDS) {
+                val res = sendCommand(cmd, timeoutMs = 3000L)
+                if (res.isFailure) {
+                    _stage.value = ObdConnectionStage.ERROR
+                    _statusMessage.value = "ELM327 init failed on $cmd. Verify ignition is ON and retry."
+                    return@withContext Result.failure(res.exceptionOrNull() ?: IllegalStateException("Init failed"))
+                }
+                delay(80)
+            }
+
+            _stage.value = ObdConnectionStage.READING_ECU
+            _statusMessage.value = "Reading ECU..."
+            Result.success(Unit)
+        }
     }
 
     suspend fun pollFullTelemetry(): Result<ObdLiveTelemetry> = withContext(Dispatchers.IO) {

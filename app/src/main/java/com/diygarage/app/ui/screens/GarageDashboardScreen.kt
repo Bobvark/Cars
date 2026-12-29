@@ -349,10 +349,10 @@ private fun VehicleDetailPane(
         }
 
         TabRow(selectedTabIndex = selectedSubTab) {
-            Tab(selected = selectedSubTab == 0, onClick = { selectedSubTab = 0 }, text = { Text("Maintenance") })
-            Tab(selected = selectedSubTab == 1, onClick = { selectedSubTab = 1 }, text = { Text("OBD2 & AI") })
-            Tab(selected = selectedSubTab == 2, onClick = { selectedSubTab = 2 }, text = { Text("Specs") })
-            Tab(selected = selectedSubTab == 3, onClick = { selectedSubTab = 3 }, text = { Text("History") })
+            Tab(selected = selectedSubTab == 0, onClick = { selectedSubTab = 0 }, text = { Text("Service", maxLines = 1, softWrap = false) })
+            Tab(selected = selectedSubTab == 1, onClick = { selectedSubTab = 1 }, text = { Text("OBD2 & AI", maxLines = 1, softWrap = false) })
+            Tab(selected = selectedSubTab == 2, onClick = { selectedSubTab = 2 }, text = { Text("Specs", maxLines = 1, softWrap = false) })
+            Tab(selected = selectedSubTab == 3, onClick = { selectedSubTab = 3 }, text = { Text("History", maxLines = 1, softWrap = false) })
         }
 
         Box(modifier = Modifier.weight(1f)) {
