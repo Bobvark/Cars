@@ -30,8 +30,9 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.FileProvider
+import java.io.File
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.Unarchive
@@ -288,14 +289,26 @@ private fun VehicleDetailPane(
     var showAddTask by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
-    val doorStickerPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.PickVisualMedia()
-    ) { uri ->
-        if (uri != null) {
-            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-            if (bytes != null) {
-                viewModel.scanDoorJambPhoto(vehicle, bytes)
-            }
+    val stickerTempFile = remember(context) {
+        val dir = File(context.filesDir, "photos").apply { mkdirs() }
+        File(dir, "door_sticker_tmp.jpg")
+    }
+    val stickerTempUri = remember(context, stickerTempFile) {
+        FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            stickerTempFile
+        )
+    }
+    val doorStickerCamera = rememberLauncherForActivityResult(
+        ActivityResultContracts.TakePicture()
+    ) { success ->
+        if (success && stickerTempFile.exists()) {
+            val bytes = stickerTempFile.readBytes()
+            stickerTempFile.delete()
+            viewModel.scanDoorJambPhoto(vehicle, bytes)
+        } else {
+            stickerTempFile.delete()
         }
     }
 
@@ -390,9 +403,7 @@ private fun VehicleDetailPane(
             ) {
                 OutlinedButton(
                     onClick = {
-                        doorStickerPicker.launch(
-                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                        )
+                        doorStickerCamera.launch(stickerTempUri)
                     },
                     contentPadding = compactBtnPadding,
                     modifier = Modifier.weight(1f)
