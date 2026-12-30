@@ -272,6 +272,33 @@ class GarageViewModel @Inject constructor(
         }
     }
 
+    fun scanLicensePlatePhoto(
+        vehicle: VehicleEntity,
+        imageBytes: ByteArray,
+        mimeType: String = "image/jpeg"
+    ) {
+        viewModelScope.launch {
+            _isBusy.value = true
+            try {
+                val res = repository.scanLicensePlatePhoto(imageBytes, mimeType)
+                res.onSuccess { scan ->
+                    val plate = scan.licensePlate.trim().uppercase()
+                    if (plate.isNotBlank()) {
+                        repository.updateVehicle(vehicle.copy(licensePlate = plate))
+                        val stateNote = scan.stateOrRegion.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: ""
+                        _snackbarMessage.value = "Updated license plate: $plate$stateNote"
+                    } else {
+                        _snackbarMessage.value = "Could not read a license plate from the photo."
+                    }
+                }.onFailure { err ->
+                    _snackbarMessage.value = "License plate scan failed: ${err.message}"
+                }
+            } finally {
+                _isBusy.value = false
+            }
+        }
+    }
+
     fun saveNewVehicle(vehicle: VehicleEntity, spec: VehicleSpecEntity) {
         viewModelScope.launch {
             val id = repository.createVehicleWithDefaults(vehicle, spec)

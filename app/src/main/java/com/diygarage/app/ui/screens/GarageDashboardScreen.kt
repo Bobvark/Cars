@@ -312,6 +312,29 @@ private fun VehicleDetailPane(
         }
     }
 
+    val plateTempFile = remember(context) {
+        val dir = File(context.filesDir, "photos").apply { mkdirs() }
+        File(dir, "plate_tmp.jpg")
+    }
+    val plateTempUri = remember(context, plateTempFile) {
+        FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            plateTempFile
+        )
+    }
+    val plateCamera = rememberLauncherForActivityResult(
+        ActivityResultContracts.TakePicture()
+    ) { success ->
+        if (success && plateTempFile.exists()) {
+            val bytes = plateTempFile.readBytes()
+            plateTempFile.delete()
+            viewModel.scanLicensePlatePhoto(vehicle, bytes)
+        } else {
+            plateTempFile.delete()
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -422,12 +445,12 @@ private fun VehicleDetailPane(
                     Text(" Recalls", maxLines = 1, softWrap = false)
                 }
                 OutlinedButton(
-                    onClick = { showEditSpecs = true },
+                    onClick = { plateCamera.launch(plateTempUri) },
                     contentPadding = compactBtnPadding,
                     modifier = Modifier.weight(1f)
                 ) {
-                    Icon(Icons.Default.Edit, contentDescription = null)
-                    Text(" Edit Specs", maxLines = 1, softWrap = false)
+                    Icon(Icons.Default.PhotoCamera, contentDescription = "Update License Plate")
+                    Text(" Update License Plate", maxLines = 1, softWrap = false)
                 }
             }
         }

@@ -65,6 +65,12 @@ data class DoorJambScanResult(
     val transmissionOrAxle: String = ""
 )
 
+@Serializable
+data class LicensePlateScanResult(
+    val licensePlate: String = "",
+    val stateOrRegion: String = ""
+)
+
 data class ChatTurn(
     val isUser: Boolean,
     val text: String
@@ -278,6 +284,66 @@ class GeminiApiClient @Inject constructor(
                     ?.get("text")?.jsonPrimitive?.content
                     ?: error("Empty Gemini response")
                 json.decodeFromString<DoorJambScanResult>(stripMarkdownCodeFences(text))
+            }
+        }
+    }
+
+    suspend fun parseLicensePlatePhoto(
+        imageBytes: ByteArray,
+        mimeType: String = "image/jpeg"
+    ): Result<LicensePlateScanResult> = withContext(Dispatchers.IO) {
+        val settings = securePrefs.current()
+        if (settings.geminiApiKey.isBlank()) {
+            return@withContext Result.failure(IllegalStateException("Gemini API key is not configured in Settings."))
+        }
+        val base64 = Base64.encodeToString(imageBytes, Base64.NO_WRAP)
+        val prompt = """
+            Read the vehicle license plate number in this photo.
+            Return ONLY a JSON object with these exact keys:
+            {
+              "licensePlate": "The license plate characters in uppercase (e.g. ABC1234)",
+              "stateOrRegion": "State or province if visible, otherwise empty string"
+            }
+        """.trimIndent()
+
+        runCatching {
+            val payload = buildJsonObject {
+                put("contents", buildJsonArray {
+                    add(buildJsonObject {
+                        put("parts", buildJsonArray {
+                            add(buildJsonObject { put("text", prompt) })
+                            add(buildJsonObject {
+                                put("inlineData", buildJsonObject {
+                                    put("mimeType", mimeType)
+                                    put("data", base64)
+                                })
+                            })
+                        })
+                    })
+                })
+                put("generationConfig", buildJsonObject {
+                    put("responseMimeType", "application/json")
+                })
+            }.toString()
+
+            val url = "https://generativelanguage.googleapis.com/v1beta/models/${settings.geminiModel}:generateContent?key=${settings.geminiApiKey}"
+            val request = Request.Builder()
+                .url(url)
+                .post(payload.toRequestBody(mediaType))
+                .build()
+
+            okHttpClient.newCall(request).execute().use { response ->
+                val body = response.body?.string().orEmpty()
+                if (!response.isSuccessful) {
+                    error("Gemini API error (${response.code}): ${body.take(300)}")
+                }
+                val root = json.parseToJsonElement(body).jsonObject
+                val text = root["candidates"]?.jsonArray?.firstOrNull()?.jsonObject
+                    ?.get("content")?.jsonObject
+                    ?.get("parts")?.jsonArray?.firstOrNull()?.jsonObject
+                    ?.get("text")?.jsonPrimitive?.content
+                    ?: error("Empty Gemini response")
+                json.decodeFromString<LicensePlateScanResult>(stripMarkdownCodeFences(text))
             }
         }
     }

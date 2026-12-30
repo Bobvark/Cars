@@ -19,6 +19,7 @@ import com.diygarage.app.data.local.entity.VehicleSpecEntity
 import com.diygarage.app.data.remote.ChatTurn
 import com.diygarage.app.data.remote.DoorJambScanResult
 import com.diygarage.app.data.remote.FetchedVehicleSpecs
+import com.diygarage.app.data.remote.LicensePlateScanResult
 import com.diygarage.app.data.remote.GeminiApiClient
 import com.diygarage.app.data.remote.GeminiDiagnosisResult
 import com.diygarage.app.data.remote.NextcloudCalDavClient
@@ -188,6 +189,11 @@ class GarageRepository @Inject constructor(
         imageBytes: ByteArray,
         mimeType: String = "image/jpeg"
     ): Result<DoorJambScanResult> = geminiApiClient.parseDoorJambPhoto(imageBytes, mimeType)
+
+    suspend fun scanLicensePlatePhoto(
+        imageBytes: ByteArray,
+        mimeType: String = "image/jpeg"
+    ): Result<LicensePlateScanResult> = geminiApiClient.parseLicensePlatePhoto(imageBytes, mimeType)
 
     suspend fun diagnoseWithGemini(
         vehicle: VehicleEntity,
