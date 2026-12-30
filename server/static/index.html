@@ -75,7 +75,10 @@
       <div class="muted" id="fleetSummary">Waiting for sync...</div>
     </div>
     <div class="row">
-      <input type="password" id="tokenInput" placeholder="Sync Token (if set)" style="width: 190px;" />
+      <input type="password" id="tokenInput" placeholder="Sync Token (saved in browser)" autocomplete="current-password" style="width: 210px;" />
+      <label class="muted" style="display:flex;align-items:center;gap:4px;cursor:pointer;">
+        <input type="checkbox" id="rememberToken" checked /> Remember
+      </label>
       <button class="primary" onclick="loadData()">Refresh / Connect</button>
       <button onclick="downloadJson()">Export JSON</button>
     </div>
@@ -100,8 +103,27 @@
     let activeTab = 'service';
 
     const tokenEl = document.getElementById('tokenInput');
-    tokenEl.value = localStorage.getItem('4car_sync_token') || '';
-    tokenEl.addEventListener('change', () => localStorage.setItem('4car_sync_token', tokenEl.value));
+    const rememberEl = document.getElementById('rememberToken');
+
+    function getCookieToken() {
+      const m = document.cookie.match(/(?:^|; )4car_sync_token=([^;]*)/);
+      return m ? decodeURIComponent(m[1]) : '';
+    }
+
+    function persistToken() {
+      const val = tokenEl.value.trim();
+      if (rememberEl.checked && val) {
+        localStorage.setItem('4car_sync_token', val);
+        document.cookie = '4car_sync_token=' + encodeURIComponent(val) + '; path=/; max-age=31536000; SameSite=Lax';
+      } else {
+        localStorage.removeItem('4car_sync_token');
+        document.cookie = '4car_sync_token=; path=/; max-age=0';
+      }
+    }
+
+    tokenEl.value = localStorage.getItem('4car_sync_token') || getCookieToken() || '';
+    tokenEl.addEventListener('input', persistToken);
+    rememberEl.addEventListener('change', persistToken);
 
     function authHeaders() {
       const t = tokenEl.value.trim();
@@ -109,6 +131,7 @@
     }
 
     async function loadData(isInitial = false) {
+      persistToken();
       try {
         const res = await fetch('/api/sync', { headers: authHeaders() });
         if (res.status === 401 || res.status === 403) {
