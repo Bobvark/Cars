@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -26,6 +27,7 @@ import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -343,44 +345,79 @@ private fun VehicleDetailPane(
             }
         }
 
-        // Quick Action Bar
-        Row(
+        // Quick Action Bar (2 rows of 3 compact buttons)
+        val compactBtnPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+        Column(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            OutlinedButton(
-                onClick = { showEditOdo = true },
-                modifier = Modifier.weight(1f)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Icon(Icons.Default.Edit, contentDescription = null)
-                Text(" ${vehicle.currentOdometer} mi")
+                OutlinedButton(
+                    onClick = { showEditOdo = true },
+                    contentPadding = compactBtnPadding,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.Default.Edit, contentDescription = null)
+                    Text(" ${vehicle.currentOdometer} mi", maxLines = 1, softWrap = false)
+                }
+                OutlinedButton(
+                    onClick = { showPairBle = true },
+                    contentPadding = compactBtnPadding,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.Default.Bluetooth, contentDescription = null)
+                    Text(
+                        if (vehicle.obdMacAddress.isBlank()) " Pair OBD2" else " Re-pair",
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+                OutlinedButton(
+                    onClick = { showEditVehicle = true },
+                    contentPadding = compactBtnPadding,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.Default.Info, contentDescription = null)
+                    Text(" Vehicle Info", maxLines = 1, softWrap = false)
+                }
             }
-            OutlinedButton(
-                onClick = { showPairBle = true },
-                modifier = Modifier.weight(1f)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Icon(Icons.Default.Bluetooth, contentDescription = null)
-                Text(if (vehicle.obdMacAddress.isBlank()) " Pair OBD2" else " Re-pair")
-            }
-            if (vehicle.vin.isNotBlank()) {
+                OutlinedButton(
+                    onClick = {
+                        doorStickerPicker.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                        )
+                    },
+                    contentPadding = compactBtnPadding,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.Default.PhotoCamera, contentDescription = "Scan Door Sticker")
+                    Text(" Sticker", maxLines = 1, softWrap = false)
+                }
                 OutlinedButton(
                     onClick = {
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(NhtsaLinks.recallCheckUrl(vehicle.vin))))
-                    }
+                    },
+                    contentPadding = compactBtnPadding,
+                    modifier = Modifier.weight(1f)
                 ) {
                     Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = "NHTSA Recalls")
-                    Text(" Recalls")
+                    Text(" Recalls", maxLines = 1, softWrap = false)
                 }
-            }
-            OutlinedButton(
-                onClick = {
-                    doorStickerPicker.launch(
-                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                    )
+                OutlinedButton(
+                    onClick = { showEditSpecs = true },
+                    contentPadding = compactBtnPadding,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.Default.Edit, contentDescription = null)
+                    Text(" Edit Specs", maxLines = 1, softWrap = false)
                 }
-            ) {
-                Icon(Icons.Default.PhotoCamera, contentDescription = "Scan Door Sticker")
-                Text(" Sticker")
             }
         }
 
