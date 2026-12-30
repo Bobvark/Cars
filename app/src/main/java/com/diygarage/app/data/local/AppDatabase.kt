@@ -2,6 +2,8 @@ package com.diygarage.app.data.local
 
 import androidx.room.Database
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.diygarage.app.data.local.dao.DiagnosticSnapshotDao
 import com.diygarage.app.data.local.dao.MaintenanceTaskDao
 import com.diygarage.app.data.local.dao.PartsInventoryDao
@@ -34,4 +36,16 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun serviceLogDao(): ServiceLogDao
     abstract fun diagnosticSnapshotDao(): DiagnosticSnapshotDao
     abstract fun partsInventoryDao(): PartsInventoryDao
+
+    companion object {
+        val MIGRATION_1_2: Migration = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE vehicles ADD COLUMN licensePlate TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE vehicles ADD COLUMN paintCode TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE vehicles ADD COLUMN trimCode TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE vehicles ADD COLUMN buildDate TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE vehicles ADD COLUMN gvwr TEXT NOT NULL DEFAULT ''")
+            }
+        }
+    }
 }
