@@ -194,6 +194,7 @@ fun SettingsScreen(viewModel: GarageViewModel) {
     val scope = rememberCoroutineScope()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val nextcloudResult by viewModel.nextcloudTestResult.collectAsStateWithLifecycle()
+    val serverSyncStatus by viewModel.serverSyncStatus.collectAsStateWithLifecycle()
 
     var geminiKey by remember(settings.geminiApiKey) { mutableStateOf(settings.geminiApiKey) }
     var geminiModel by remember(settings.geminiModel) { mutableStateOf(settings.geminiModel) }
@@ -202,6 +203,9 @@ fun SettingsScreen(viewModel: GarageViewModel) {
     var ncUrl by remember(settings.nextcloudUrl) { mutableStateOf(settings.nextcloudUrl) }
     var ncUser by remember(settings.nextcloudUsername) { mutableStateOf(settings.nextcloudUsername) }
     var ncPass by remember(settings.nextcloudAppPassword) { mutableStateOf(settings.nextcloudAppPassword) }
+
+    var syncUrl by remember(settings.syncServerUrl) { mutableStateOf(settings.syncServerUrl) }
+    var syncToken by remember(settings.syncServerToken) { mutableStateOf(settings.syncServerToken) }
 
     val exportJsonLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
@@ -295,6 +299,56 @@ fun SettingsScreen(viewModel: GarageViewModel) {
                     viewModel.showMessage("Gemini settings saved securely")
                 }) {
                     Text("Save Gemini Settings")
+                }
+            }
+        }
+
+        // 4Car Garage Self-Hosted Server Sync
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("4Car Garage Server Sync", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Two-way sync with your self-hosted 4Car Garage server (server/ in GitHub repo).",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                OutlinedTextField(
+                    value = syncUrl,
+                    onValueChange = { syncUrl = it },
+                    label = { Text("Server URL (e.g. http://192.168.1.50:8080)") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = syncToken,
+                    onValueChange = { syncToken = it },
+                    label = { Text("Sync Token (SYNC_TOKEN)") },
+                    visualTransformation = PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = {
+                        viewModel.updateSettings {
+                            it.copy(syncServerUrl = syncUrl, syncServerToken = syncToken)
+                        }
+                        viewModel.showMessage("Server sync settings saved")
+                    }) {
+                        Text("Save")
+                    }
+                    OutlinedButton(onClick = { viewModel.testServerSync(syncUrl, syncToken) }) {
+                        Text("Test")
+                    }
+                    Button(onClick = {
+                        viewModel.updateSettings {
+                            it.copy(syncServerUrl = syncUrl, syncServerToken = syncToken)
+                        }
+                        viewModel.syncWithServerNow()
+                    }) {
+                        Text("Sync Now")
+                    }
+                }
+                serverSyncStatus?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                 }
             }
         }

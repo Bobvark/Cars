@@ -24,6 +24,7 @@ import com.diygarage.app.data.remote.GeminiApiClient
 import com.diygarage.app.data.remote.GeminiDiagnosisResult
 import com.diygarage.app.data.remote.NextcloudCalDavClient
 import com.diygarage.app.data.remote.NhtsaVinClient
+import com.diygarage.app.data.remote.ServerSyncClient
 import com.diygarage.app.data.remote.VinDecodeResult
 import com.diygarage.app.domain.MaintenanceCalculator
 import com.diygarage.app.notifications.NotificationHelper
@@ -46,6 +47,7 @@ class GarageRepository @Inject constructor(
     private val nextcloudCalDavClient: NextcloudCalDavClient,
     private val dtcDictionary: DtcDictionary,
     private val backupManager: BackupManager,
+    private val serverSyncClient: ServerSyncClient,
     private val notificationHelper: NotificationHelper
 ) {
     suspend fun ensureSeeded() = seeder.seedIfEmpty()
@@ -240,4 +242,16 @@ class GarageRepository @Inject constructor(
     suspend fun exportBackupJson(): String = backupManager.exportJson()
     suspend fun exportBackupCsv(): String = backupManager.exportServiceLogsCsv()
     suspend fun importBackupJson(rawJson: String): Result<Int> = backupManager.importJson(rawJson)
+
+    suspend fun testServerSyncConnection(url: String, token: String): Result<String> =
+        serverSyncClient.testConnection(url, token)
+
+    suspend fun syncWithServer(): Result<Int> {
+        val localJson = backupManager.exportJson()
+        val res = serverSyncClient.syncBundle(localJson)
+        return res.fold(
+            onSuccess = { mergedJson -> backupManager.importJson(mergedJson) },
+            onFailure = { Result.failure(it) }
+        )
+    }
 }

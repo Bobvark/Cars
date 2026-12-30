@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>4Car Garage — Self-Hosted Server</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --surface: #181f27;
+      --surface2: #222b36;
+      --primary: #64b5f6;
+      --text: #eef2f7;
+      --muted: #9aa7b6;
+      --ok: #2e7d32;
+      --warn: #ef6c00;
+      --danger: #c62828;
+      --border: #2c3744;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg); color: var(--text);
+    }
+    header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 12px; padding: 14px 20px; background: var(--surface); border-bottom: 1px solid var(--border);
+    }
+    header h1 { margin: 0; font-size: 1.2rem; }
+    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .layout {
+      display: grid; grid-template-columns: 320px 1fr; min-height: calc(100vh - 64px);
+    }
+    @media (max-width: 820px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+    aside {
+      border-right: 1px solid var(--border); padding: 16px; background: var(--surface);
+    }
+    main { padding: 20px; overflow-y: auto; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+      padding: 14px; margin-bottom: 12px;
+    }
+    .car-item {
+      padding: 12px; border-radius: 10px; background: var(--surface2); margin-bottom: 8px;
+      cursor: pointer; border: 2px solid transparent;
+    }
+    .car-item.active { border-color: var(--primary); }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 600;
+    }
+    .badge.ok { background: var(--ok); }
+    .badge.soon { background: var(--warn); }
+    .badge.overdue { background: var(--danger); }
+    button, input, textarea {
+      font: inherit; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--surface2); color: var(--text); padding: 7px 12px;
+    }
+    button { cursor: pointer; font-weight: 600; }
+    button.primary { background: var(--primary); color: #0b1622; border: none; }
+    .tabs { display: flex; gap: 8px; margin: 12px 0; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+    .tab { background: transparent; border: none; color: var(--muted); padding: 6px 12px; }
+    .tab.active { color: var(--primary); border-bottom: 2px solid var(--primary); border-radius: 0; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); font-size: 0.9rem; }
+    a { color: var(--primary); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>4Car Garage — Server Dashboard</h1>
+      <div class="muted" id="fleetSummary">Waiting for sync...</div>
+    </div>
+    <div class="row">
+      <input type="password" id="tokenInput" placeholder="Sync Token (if set)" style="width: 190px;" />
+      <button class="primary" onclick="loadData()">Refresh / Connect</button>
+      <button onclick="downloadJson()">Export JSON</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside>
+      <h3>My Garage</h3>
+      <div id="vehicleList"></div>
+      <h3 style="margin-top: 20px;">Parts Shelf</h3>
+      <div id="inventoryList"></div>
+    </aside>
+
+    <main id="detailPane">
+      <div class="card">Select a vehicle or sync your phone to populate the server database.</div>
+    </main>
+  </div>
+
+  <script>
+    let bundle = null;
+    let selectedVehicleId = null;
+    let activeTab = 'service';
+
+    const tokenEl = document.getElementById('tokenInput');
+    tokenEl.value = localStorage.getItem('4car_sync_token') || '';
+    tokenEl.addEventListener('change', () => localStorage.setItem('4car_sync_token', tokenEl.value));
+
+    function authHeaders() {
+      const t = tokenEl.value.trim();
+      return t ? { 'Authorization': 'Bearer ' + t, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' };
+    }
+
+    async function loadData() {
+      try {
+        const res = await fetch('/api/sync', { headers: authHeaders() });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        bundle = await res.json();
+        if (!selectedVehicleId && bundle.vehicles.length) {
+          selectedVehicleId = bundle.vehicles[0].id;
+        }
+        render();
+      } catch (e) {
+        alert('Could not load data: ' + e.message + '\nCheck your Sync Token if configured.');
+      }
+    }
+
+    function downloadJson() {
+      if (!bundle) return;
+      const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = '4car_garage_backup.json';
+      a.click();
+    }
+
+    function dueStatus(task, odo) {
+      const now = Date.now();
+      const miLeft = (task.intervalMiles != null && task.lastCompletedOdometer != null)
+        ? (task.lastCompletedOdometer + task.intervalMiles) - odo : null;
+      const daysLeft = (task.intervalDays != null && task.lastCompletedDate != null)
+        ? Math.floor(((task.lastCompletedDate + task.intervalDays * 86400000) - now) / 86400000) : null;
+      const overdue = (miLeft !== null && miLeft <= 0) || (daysLeft !== null && daysLeft <= 0);
+      const soon = !overdue && ((miLeft !== null && miLeft <= 500) || (daysLeft !== null && daysLeft <= 14));
+      const parts = [];
+      if (miLeft !== null) parts.push(miLeft <= 0 ? `${-miLeft} mi overdue` : `${miLeft} mi left`);
+      if (daysLeft !== null) parts.push(daysLeft <= 0 ? `${-daysLeft}d overdue` : `${daysLeft}d left`);
+      return {
+        cls: overdue ? 'overdue' : (soon ? 'soon' : 'ok'),
+        label: overdue ? 'OVERDUE' : (soon ? 'DUE SOON' : 'OK'),
+        text: parts.join(' • ') || 'No interval'
+      };
+    }
+
+    async function completeTask(taskId, defaultOdo) {
+      const odo = prompt('Odometer at completion:', defaultOdo);
+      if (odo === null) return;
+      const cost = prompt('Parts cost ($):', '0.00') || '0';
+      const notes = prompt('Notes:', '') || '';
+      await fetch(`/api/tasks/${taskId}/complete`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ odometer: Number(odo), partsCost: Number(cost), notes })
+      });
+      await loadData();
+    }
+
+    async function adjustInventory(part, delta) {
+      const updated = { ...part, quantity: Math.max(0, (part.quantity || 0) + delta) };
+      await fetch(`/api/inventory/${encodeURIComponent(part.partNumber)}`, {
+        method: 'PUT',
+        headers: authHeaders(),
+        body: JSON.stringify(updated)
+      });
+      await loadData();
+    }
+
+    async function saveVehicleField(v) {
+      const nickname = prompt('Vehicle Nickname:', v.nickname);
+      if (nickname === null) return;
+      const odo = prompt('Current Odometer:', v.currentOdometer);
+      if (odo === null) return;
+      const plate = prompt('License Plate:', v.licensePlate || '');
+      if (plate === null) return;
+      await fetch(`/api/vehicles/${v.id}`, {
+        method: 'PUT',
+        headers: authHeaders(),
+        body: JSON.stringify({ nickname, currentOdometer: Number(odo), licensePlate: plate.toUpperCase() })
+      });
+      await loadData();
+    }
+
+    function render() {
+      if (!bundle) return;
+      const year = new Date().getFullYear();
+      const ytdCost = bundle.serviceLogs
+        .filter(l => new Date(l.completedDate).getFullYear() === year)
+        .reduce((s, l) => s + (l.partsCost || 0), 0);
+      document.getElementById('fleetSummary').textContent =
+        `${bundle.vehicles.length} vehicles • ${year} Fleet Parts: $${ytdCost.toFixed(2)}`;
+
+      const vList = document.getElementById('vehicleList');
+      vList.innerHTML = '';
+      bundle.vehicles.forEach(v => {
+        const div = document.createElement('div');
+        div.className = 'car-item' + (v.id === selectedVehicleId ? ' active' : '');
+        div.onclick = () => { selectedVehicleId = v.id; render(); };
+        div.innerHTML = `
+          <div><strong>${v.nickname}</strong></div>
+          <div class="muted">${v.year} ${v.make} ${v.model} • ${v.engine}</div>
+          <div class="muted">${v.currentOdometer} mi ${v.licensePlate ? '• ' + v.licensePlate : ''}</div>
+        `;
+        vList.appendChild(div);
+      });
+
+      const invList = document.getElementById('inventoryList');
+      invList.innerHTML = '';
+      bundle.partsInventory.forEach(p => {
+        const low = p.quantity <= p.lowStockThreshold;
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.innerHTML = `
+          <div class="row" style="justify-content: space-between;">
+            <div>
+              <strong>${p.name}</strong> ${low ? '<span class="badge overdue">LOW</span>' : ''}
+              <div class="muted">${p.partNumber}</div>
+            </div>
+            <div class="row">
+              <button onclick='adjustInventory(${JSON.stringify(p)}, -1)'>-</button>
+              <strong>${p.quantity}</strong>
+              <button onclick='adjustInventory(${JSON.stringify(p)}, 1)'>+</button>
+            </div>
+          </div>
+        `;
+        invList.appendChild(card);
+      });
+
+      const v = bundle.vehicles.find(x => x.id === selectedVehicleId);
+      const pane = document.getElementById('detailPane');
+      if (!v) {
+        pane.innerHTML = '<div class="card">No vehicle selected.</div>';
+        return;
+      }
+      const spec = bundle.specs.find(s => s.vehicleId === v.id) || {};
+      const tasks = bundle.tasks.filter(t => t.vehicleId === v.id);
+      const logs = bundle.serviceLogs.filter(l => l.vehicleId === v.id);
+      const snaps = bundle.diagnosticSnapshots.filter(d => d.vehicleId === v.id);
+
+      let tabBody = '';
+      if (activeTab === 'service') {
+        tabBody = tasks.map(t => {
+          const st = dueStatus(t, v.currentOdometer);
+          const q = encodeURIComponent(t.consumablePartNumber || `${v.year} ${v.make} ${v.model} ${t.title}`);
+          return `
+            <div class="card row" style="justify-content: space-between;">
+              <div>
+                <strong>${t.title}</strong> <span class="badge ${st.cls}">${st.label}</span>
+                <div class="muted">${st.text}</div>
+                <div class="muted">${t.toolsNeeded || ''}</div>
+              </div>
+              <div class="row">
+                <a href="https://www.amazon.com/s?k=${q}" target="_blank"><button>Amazon</button></a>
+                <button class="primary" onclick="completeTask(${t.id}, ${v.currentOdometer})">Mark Complete</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      } else if (activeTab === 'specs') {
+        const pairs = [
+          ['License Plate', v.licensePlate], ['VIN', v.vin], ['Paint Code', v.paintCode],
+          ['Trim Code', v.trimCode], ['Build Date', v.buildDate], ['GVWR', v.gvwr],
+          ['Oil Weight', spec.oilWeight], ['Oil Capacity', spec.oilCapacityQuarts],
+          ['Oil Filter', spec.oilFilterPart], ['Crush Washer', spec.drainPlugWasherPart],
+          ['Drain Plug', `${spec.drainPlugSizeMm || ''} ${spec.drainPlugTorqueFtLbs || ''}`],
+          ['Wipers', `Driver ${spec.wiperDriverInches || ''} / Pass ${spec.wiperPassengerInches || ''} (${spec.wiperConnectorType || ''})`],
+          ['Engine Air Filter', spec.engineAirFilterPart], ['Cabin Air Filter', spec.cabinAirFilterPart],
+          ['Cabin Filter Location', spec.cabinFilterLocationNote],
+          ['Brake Fluid', spec.brakeFluidType], ['Coolant', spec.coolantType], ['Tires & PSI', spec.tireSizeAndPsi]
+        ].filter(x => x[1] && String(x[1]).trim() !== '');
+        tabBody = `<div class="card"><table>${pairs.map(([k, val]) => `<tr><th>${k}</th><td>${val}</td></tr>`).join('')}</table></div>`;
+      } else if (activeTab === 'obd2') {
+        tabBody = snaps.length ? snaps.map(s => `
+          <div class="card">
+            <strong>${new Date(s.timestamp).toLocaleString()}</strong> ${s.wasCleared ? '<span class="badge ok">Cleared</span>' : ''}
+            <div>Stored: ${s.storedCodes || 'None'} | Pending: ${s.pendingCodes || 'None'}</div>
+            <div class="muted">Battery: ${s.batteryVoltage ?? '—'}V | RPM: ${s.rpm ?? '—'} | Coolant: ${s.coolantTempC ?? '—'}°C | ${s.imReadinessSummary || ''}</div>
+            ${s.aiDiagnosisSummary ? `<div style="margin-top:6px;"><strong>AI:</strong> ${s.aiDiagnosisSummary}</div>` : ''}
+          </div>
+        `).join('') : '<div class="card">No OBD2 snapshots synced yet.</div>';
+      } else {
+        tabBody = logs.length ? logs.map(l => `
+          <div class="card row" style="justify-content: space-between;">
+            <div>
+              <strong>${l.taskTitle}</strong>
+              <div class="muted">${new Date(l.completedDate).toLocaleDateString()} • ${l.odometer} mi</div>
+              <div>${l.notes || ''}</div>
+            </div>
+            <strong>$${(l.partsCost || 0).toFixed(2)}</strong>
+          </div>
+        `).join('') : '<div class="card">No service logs yet.</div>';
+      }
+
+      pane.innerHTML = `
+        <div class="card row" style="justify-content: space-between;">
+          <div>
+            <h2 style="margin:0;">${v.nickname}</h2>
+            <div class="muted">${v.year} ${v.make} ${v.model} (${v.engine}) • ${v.currentOdometer} mi</div>
+            <div class="muted">${v.licensePlate ? 'Plate: ' + v.licensePlate : ''} ${v.paintCode ? '• Paint: ' + v.paintCode : ''} ${v.vin ? '• VIN: ' + v.vin : ''}</div>
+          </div>
+          <button onclick='saveVehicleField(${JSON.stringify(v)})'>Edit Info</button>
+        </div>
+        <div class="tabs">
+          <button class="tab ${activeTab === 'service' ? 'active' : ''}" onclick="activeTab='service';render()">Service</button>
+          <button class="tab ${activeTab === 'obd2' ? 'active' : ''}" onclick="activeTab='obd2';render()">OBD2 & History</button>
+          <button class="tab ${activeTab === 'specs' ? 'active' : ''}" onclick="activeTab='specs';render()">Specs</button>
+          <button class="tab ${activeTab === 'history' ? 'active' : ''}" onclick="activeTab='history';render()">Service Logs</button>
+        </div>
+        ${tabBody}
+      `;
+    }
+
+    loadData();
+  </script>
+</body>
+</html>

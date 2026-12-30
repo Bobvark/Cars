@@ -18,12 +18,15 @@ data class AppSettings(
     val nextcloudUsername: String = "",
     val nextcloudAppPassword: String = "",
     val autoSyncNextcloud: Boolean = false,
+    val syncServerUrl: String = "",
+    val syncServerToken: String = "",
+    val autoSyncServer: Boolean = false,
     val reminderHour: Int = 9,
     val reminderMinute: Int = 0
 ) {
     companion object {
         const val DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
-        const val DEFAULT_NEXTCLOUD_URL = "https://cloud.peck.fun/remote.php/dav/calendars/bobvark/tasks/"
+        const val DEFAULT_NEXTCLOUD_URL = "https://your-nextcloud-server.example/remote.php/dav/calendars/username/tasks/"
         val AVAILABLE_GEMINI_MODELS = listOf(
             "gemini-2.5-flash",
             "gemini-2.5-pro",
@@ -64,6 +67,9 @@ class SecurePrefs @Inject constructor(
             nextcloudUsername = prefs.getString(KEY_NC_USER, "") ?: "",
             nextcloudAppPassword = prefs.getString(KEY_NC_PASS, "") ?: "",
             autoSyncNextcloud = prefs.getBoolean(KEY_NC_AUTO_SYNC, false),
+            syncServerUrl = prefs.getString(KEY_SYNC_URL, "") ?: "",
+            syncServerToken = prefs.getString(KEY_SYNC_TOKEN, "") ?: "",
+            autoSyncServer = prefs.getBoolean(KEY_SYNC_AUTO, false),
             reminderHour = prefs.getInt(KEY_REMINDER_HOUR, 9),
             reminderMinute = prefs.getInt(KEY_REMINDER_MINUTE, 0)
         )
@@ -78,6 +84,9 @@ class SecurePrefs @Inject constructor(
             .putString(KEY_NC_USER, updated.nextcloudUsername.trim())
             .putString(KEY_NC_PASS, updated.nextcloudAppPassword)
             .putBoolean(KEY_NC_AUTO_SYNC, updated.autoSyncNextcloud)
+            .putString(KEY_SYNC_URL, updated.syncServerUrl.trim())
+            .putString(KEY_SYNC_TOKEN, updated.syncServerToken)
+            .putBoolean(KEY_SYNC_AUTO, updated.autoSyncServer)
             .putInt(KEY_REMINDER_HOUR, updated.reminderHour)
             .putInt(KEY_REMINDER_MINUTE, updated.reminderMinute)
             .apply()
@@ -91,6 +100,9 @@ class SecurePrefs @Inject constructor(
         private const val KEY_NC_USER = "nc_user"
         private const val KEY_NC_PASS = "nc_pass"
         private const val KEY_NC_AUTO_SYNC = "nc_auto_sync"
+        private const val KEY_SYNC_URL = "sync_server_url"
+        private const val KEY_SYNC_TOKEN = "sync_server_token"
+        private const val KEY_SYNC_AUTO = "sync_server_auto"
         private const val KEY_REMINDER_HOUR = "reminder_hour"
         private const val KEY_REMINDER_MINUTE = "reminder_minute"
     }

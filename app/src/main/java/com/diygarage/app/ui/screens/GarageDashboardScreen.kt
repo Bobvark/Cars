@@ -35,6 +35,7 @@ import androidx.core.content.FileProvider
 import java.io.File
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Unarchive
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
@@ -99,6 +100,7 @@ fun GarageDashboardScreen(
     val snapshots by viewModel.selectedVehicleDiagnostics.collectAsStateWithLifecycle()
     val fleetYearlyCost by viewModel.fleetYearlyCost.collectAsStateWithLifecycle()
     val showArchived by viewModel.showArchived.collectAsStateWithLifecycle()
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
 
     var showAddVehicle by remember { mutableStateOf(false) }
     var compactShowDetail by remember { mutableStateOf(false) }
@@ -116,6 +118,8 @@ fun GarageDashboardScreen(
                     selectedVehicleId = selectedVehicle?.id,
                     fleetYearlyCost = fleetYearlyCost,
                     showArchived = showArchived,
+                    hasServerSync = settings.syncServerUrl.isNotBlank(),
+                    onSyncNow = { viewModel.syncWithServerNow() },
                     onToggleArchived = { viewModel.toggleShowArchived() },
                     onSelectVehicle = { viewModel.selectVehicle(it) },
                     onAddVehicle = { showAddVehicle = true }
@@ -165,11 +169,13 @@ fun GarageDashboardScreen(
                 viewModel = viewModel
             )
         } else {
-            VehicleMasterList(
+                VehicleMasterList(
                 vehicles = vehicles,
                 selectedVehicleId = selectedVehicle?.id,
                 fleetYearlyCost = fleetYearlyCost,
                 showArchived = showArchived,
+                hasServerSync = settings.syncServerUrl.isNotBlank(),
+                onSyncNow = { viewModel.syncWithServerNow() },
                 onToggleArchived = { viewModel.toggleShowArchived() },
                 onSelectVehicle = {
                     viewModel.selectVehicle(it)
@@ -194,6 +200,8 @@ private fun VehicleMasterList(
     selectedVehicleId: Long?,
     fleetYearlyCost: Double,
     showArchived: Boolean,
+    hasServerSync: Boolean,
+    onSyncNow: () -> Unit,
     onToggleArchived: () -> Unit,
     onSelectVehicle: (Long) -> Unit,
     onAddVehicle: () -> Unit
@@ -225,11 +233,18 @@ private fun VehicleMasterList(
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
-                    FilterChip(
-                        selected = showArchived,
-                        onClick = onToggleArchived,
-                        label = { Text("Archived") }
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (hasServerSync) {
+                            IconButton(onClick = onSyncNow) {
+                                Icon(Icons.Default.Sync, contentDescription = "Sync with Server")
+                            }
+                        }
+                        FilterChip(
+                            selected = showArchived,
+                            onClick = onToggleArchived,
+                            label = { Text("Archived") }
+                        )
+                    }
                 }
             }
             items(vehicles, key = { it.id }) { vehicle ->

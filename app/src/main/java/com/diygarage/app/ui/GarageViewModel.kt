@@ -128,6 +128,9 @@ class GarageViewModel @Inject constructor(
     private val _nextcloudTestResult = MutableStateFlow<String?>(null)
     val nextcloudTestResult: StateFlow<String?> = _nextcloudTestResult.asStateFlow()
 
+    private val _serverSyncStatus = MutableStateFlow<String?>(null)
+    val serverSyncStatus: StateFlow<String?> = _serverSyncStatus.asStateFlow()
+
     init {
         viewModelScope.launch {
             repository.ensureSeeded()
@@ -662,6 +665,32 @@ class GarageViewModel @Inject constructor(
                 onSuccess = { "Imported $it vehicle(s) successfully" },
                 onFailure = { "Import failed: ${it.message}" }
             )
+        }
+    }
+
+    fun testServerSync(url: String, token: String) {
+        viewModelScope.launch {
+            _isBusy.value = true
+            val res = repository.testServerSyncConnection(url, token)
+            _isBusy.value = false
+            _serverSyncStatus.value = res.fold(
+                onSuccess = { it },
+                onFailure = { "Error: ${it.message}" }
+            )
+        }
+    }
+
+    fun syncWithServerNow() {
+        viewModelScope.launch {
+            _isBusy.value = true
+            val res = repository.syncWithServer()
+            _isBusy.value = false
+            val msg = res.fold(
+                onSuccess = { count -> "Synced $count vehicle(s) with 4Car Garage Server" },
+                onFailure = { err -> "Server sync failed: ${err.message}" }
+            )
+            _serverSyncStatus.value = msg
+            _snackbarMessage.value = msg
         }
     }
 }
