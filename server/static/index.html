@@ -108,9 +108,19 @@
       return t ? { 'Authorization': 'Bearer ' + t, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' };
     }
 
-    async function loadData() {
+    async function loadData(isInitial = false) {
       try {
         const res = await fetch('/api/sync', { headers: authHeaders() });
+        if (res.status === 401 || res.status === 403) {
+          document.getElementById('fleetSummary').textContent = 'Authentication required — enter your SYNC_TOKEN and click Refresh / Connect.';
+          document.getElementById('detailPane').innerHTML =
+            '<div class="card"><h3>Sync Token Required</h3><p class="muted">Enter the <code>SYNC_TOKEN</code> from your <code>server/.env</code> file in the top-right box and click <strong>Refresh / Connect</strong>.</p></div>';
+          if (!isInitial) {
+            alert('Invalid or missing Sync Token (HTTP ' + res.status + '). Check SYNC_TOKEN in server/.env.');
+          }
+          tokenEl.focus();
+          return;
+        }
         if (!res.ok) throw new Error('HTTP ' + res.status);
         bundle = await res.json();
         if (!selectedVehicleId && bundle.vehicles.length) {
@@ -118,7 +128,7 @@
         }
         render();
       } catch (e) {
-        alert('Could not load data: ' + e.message + '\nCheck your Sync Token if configured.');
+        alert('Could not load data: ' + e.message);
       }
     }
 
@@ -316,7 +326,7 @@
       `;
     }
 
-    loadData();
+    loadData(true);
   </script>
 </body>
 </html>
