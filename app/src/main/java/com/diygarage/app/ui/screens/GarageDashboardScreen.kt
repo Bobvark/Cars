@@ -27,6 +27,10 @@ import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.Unarchive
 import androidx.compose.material3.AlertDialog
@@ -282,6 +286,17 @@ private fun VehicleDetailPane(
     var showAddTask by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
+    val doorStickerPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            if (bytes != null) {
+                viewModel.scanDoorJambPhoto(vehicle, bytes)
+            }
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -303,6 +318,13 @@ private fun VehicleDetailPane(
                 Column {
                     Text(vehicle.nickname, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Text("${vehicle.year} ${vehicle.make} ${vehicle.model} (${vehicle.engine})", style = MaterialTheme.typography.bodySmall)
+                    val metaParts = listOfNotNull(
+                        vehicle.licensePlate.takeIf { it.isNotBlank() }?.let { "Plate: $it" },
+                        vehicle.paintCode.takeIf { it.isNotBlank() }?.let { "Paint: $it" }
+                    )
+                    if (metaParts.isNotEmpty()) {
+                        Text(metaParts.joinToString(" • "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    }
                 }
             }
             Row {
@@ -349,6 +371,16 @@ private fun VehicleDetailPane(
                     Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = "NHTSA Recalls")
                     Text(" Recalls")
                 }
+            }
+            OutlinedButton(
+                onClick = {
+                    doorStickerPicker.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    )
+                }
+            ) {
+                Icon(Icons.Default.PhotoCamera, contentDescription = "Scan Door Sticker")
+                Text(" Sticker")
             }
         }
 
@@ -568,6 +600,12 @@ private fun CachedSpecsTab(
             Text("No cached specs yet. Tap Edit / Re-fetch to add or fetch from Gemini.")
         } else {
             val rows = listOf(
+                "License Plate" to vehicle.licensePlate,
+                "VIN" to vehicle.vin,
+                "Paint Code / Color" to vehicle.paintCode,
+                "Trim Code" to vehicle.trimCode,
+                "Build Date" to vehicle.buildDate,
+                "GVWR" to vehicle.gvwr,
                 "Oil Weight" to spec.oilWeight,
                 "Oil Capacity" to spec.oilCapacityQuarts,
                 "Oil Filter Part #" to spec.oilFilterPart,

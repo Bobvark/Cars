@@ -1,5 +1,6 @@
 package com.diygarage.app.data.remote
 
+import android.util.Base64
 import com.diygarage.app.data.local.SecurePrefs
 import com.diygarage.app.data.local.entity.DiagnosticSnapshotEntity
 import com.diygarage.app.data.local.entity.VehicleEntity
@@ -50,6 +51,18 @@ data class GeminiDiagnosisResult(
     val likelyCauses: List<String> = emptyList(),
     val diyChecks: List<String> = emptyList(),
     val recommendedParts: List<String> = emptyList()
+)
+
+@Serializable
+data class DoorJambScanResult(
+    val vin: String = "",
+    val paintCode: String = "",
+    val paintColorName: String = "",
+    val trimCode: String = "",
+    val buildDate: String = "",
+    val gvwr: String = "",
+    val tireSizeAndPsi: String = "",
+    val transmissionOrAxle: String = ""
 )
 
 data class ChatTurn(
@@ -200,6 +213,72 @@ class GeminiApiClient @Inject constructor(
                 prompt = prompt,
                 expectJson = false
             )
+        }
+    }
+
+    suspend fun parseDoorJambPhoto(
+        imageBytes: ByteArray,
+        mimeType: String = "image/jpeg"
+    ): Result<DoorJambScanResult> = withContext(Dispatchers.IO) {
+        val settings = securePrefs.current()
+        if (settings.geminiApiKey.isBlank()) {
+            return@withContext Result.failure(IllegalStateException("Gemini API key is not configured in Settings."))
+        }
+        val base64 = Base64.encodeToString(imageBytes, Base64.NO_WRAP)
+        val prompt = """
+            Read this vehicle driver-side door jamb certification / tire / paint sticker photo carefully.
+            Extract all visible vehicle details and return ONLY a JSON object with these exact keys (use "" if not visible):
+            {
+              "vin": "17-character VIN if visible",
+              "paintCode": "Exterior paint/color code (e.g. K23, KH3, QAB)",
+              "paintColorName": "Common color name if identifiable from code/make (e.g. Brilliant Silver)",
+              "trimCode": "Interior trim code (e.g. G, K)",
+              "buildDate": "Manufacture date (e.g. 05/16)",
+              "gvwr": "Gross Vehicle Weight Rating if shown",
+              "tireSizeAndPsi": "Tire size and cold PSI if shown on placard",
+              "transmissionOrAxle": "Trans/Axle code if shown"
+            }
+        """.trimIndent()
+
+        runCatching {
+            val payload = buildJsonObject {
+                put("contents", buildJsonArray {
+                    add(buildJsonObject {
+                        put("parts", buildJsonArray {
+                            add(buildJsonObject { put("text", prompt) })
+                            add(buildJsonObject {
+                                put("inlineData", buildJsonObject {
+                                    put("mimeType", mimeType)
+                                    put("data", base64)
+                                })
+                            })
+                        })
+                    })
+                })
+                put("generationConfig", buildJsonObject {
+                    put("responseMimeType", "application/json")
+                })
+            }.toString()
+
+            val url = "https://generativelanguage.googleapis.com/v1beta/models/${settings.geminiModel}:generateContent?key=${settings.geminiApiKey}"
+            val request = Request.Builder()
+                .url(url)
+                .post(payload.toRequestBody(mediaType))
+                .build()
+
+            okHttpClient.newCall(request).execute().use { response ->
+                val body = response.body?.string().orEmpty()
+                if (!response.isSuccessful) {
+                    error("Gemini API error (${response.code}): ${body.take(300)}")
+                }
+                val root = json.parseToJsonElement(body).jsonObject
+                val text = root["candidates"]?.jsonArray?.firstOrNull()?.jsonObject
+                    ?.get("content")?.jsonObject
+                    ?.get("parts")?.jsonArray?.firstOrNull()?.jsonObject
+                    ?.get("text")?.jsonPrimitive?.content
+                    ?: error("Empty Gemini response")
+                json.decodeFromString<DoorJambScanResult>(stripMarkdownCodeFences(text))
+            }
         }
     }
 

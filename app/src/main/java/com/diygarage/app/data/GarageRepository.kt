@@ -17,6 +17,7 @@ import com.diygarage.app.data.local.entity.ServiceLogEntity
 import com.diygarage.app.data.local.entity.VehicleEntity
 import com.diygarage.app.data.local.entity.VehicleSpecEntity
 import com.diygarage.app.data.remote.ChatTurn
+import com.diygarage.app.data.remote.DoorJambScanResult
 import com.diygarage.app.data.remote.FetchedVehicleSpecs
 import com.diygarage.app.data.remote.GeminiApiClient
 import com.diygarage.app.data.remote.GeminiDiagnosisResult
@@ -182,6 +183,11 @@ class GarageRepository @Inject constructor(
         model: String,
         engine: String
     ): Result<FetchedVehicleSpecs> = geminiApiClient.fetchVehicleSpecs(year, make, model, engine)
+
+    suspend fun scanDoorJambPhoto(
+        imageBytes: ByteArray,
+        mimeType: String = "image/jpeg"
+    ): Result<DoorJambScanResult> = geminiApiClient.parseDoorJambPhoto(imageBytes, mimeType)
 
     suspend fun diagnoseWithGemini(
         vehicle: VehicleEntity,

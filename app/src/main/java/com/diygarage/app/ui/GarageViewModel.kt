@@ -206,6 +206,72 @@ class GarageViewModel @Inject constructor(
         }
     }
 
+    fun scanDoorJambPhoto(
+        vehicle: VehicleEntity,
+        imageBytes: ByteArray,
+        mimeType: String = "image/jpeg"
+    ) {
+        viewModelScope.launch {
+            _isBusy.value = true
+            try {
+                val res = repository.scanDoorJambPhoto(imageBytes, mimeType)
+                res.onSuccess { scan ->
+                    val combinedPaint = listOf(scan.paintCode, scan.paintColorName)
+                        .filter { it.isNotBlank() }
+                        .joinToString(" — ")
+                    val extraNote = scan.transmissionOrAxle.takeIf { it.isNotBlank() }
+                        ?.let { "Trans/Axle: $it" }
+                    val mergedNotes = listOfNotNull(
+                        vehicle.diyNotes.takeIf { it.isNotBlank() },
+                        extraNote?.takeIf { !vehicle.diyNotes.contains(it) }
+                    ).joinToString("\n")
+
+                    var updated = vehicle.copy(
+                        vin = scan.vin.trim().uppercase().ifBlank { vehicle.vin },
+                        paintCode = combinedPaint.ifBlank { vehicle.paintCode },
+                        trimCode = scan.trimCode.ifBlank { vehicle.trimCode },
+                        buildDate = scan.buildDate.ifBlank { vehicle.buildDate },
+                        gvwr = scan.gvwr.ifBlank { vehicle.gvwr },
+                        diyNotes = mergedNotes
+                    )
+                    repository.updateVehicle(updated)
+
+                    // Update tire size & PSI in cached specs if extracted
+                    if (scan.tireSizeAndPsi.isNotBlank()) {
+                        val existingSpec = repository.getSpecOnce(vehicle.id)
+                            ?: VehicleSpecEntity(vehicleId = vehicle.id)
+                        if (existingSpec.tireSizeAndPsi.isBlank()) {
+                            repository.saveSpecs(existingSpec.copy(tireSizeAndPsi = scan.tireSizeAndPsi))
+                        }
+                    }
+
+                    // If VIN was found and year/make/model are helpful, optionally enrich via NHTSA
+                    if (scan.vin.length == 17) {
+                        repository.decodeVin(scan.vin).onSuccess { decoded ->
+                            updated = updated.copy(
+                                year = decoded.year ?: updated.year,
+                                make = decoded.make.ifBlank { updated.make },
+                                model = decoded.model.ifBlank { updated.model },
+                                engine = decoded.engine.ifBlank { updated.engine }
+                            )
+                            repository.updateVehicle(updated)
+                        }
+                    }
+
+                    _snackbarMessage.value = buildString {
+                        append("Scanned door sticker!")
+                        if (combinedPaint.isNotBlank()) append(" Paint: $combinedPaint.")
+                        if (scan.vin.isNotBlank()) append(" VIN: ${scan.vin}.")
+                    }
+                }.onFailure { err ->
+                    _snackbarMessage.value = "Door sticker scan failed: ${err.message}"
+                }
+            } finally {
+                _isBusy.value = false
+            }
+        }
+    }
+
     fun saveNewVehicle(vehicle: VehicleEntity, spec: VehicleSpecEntity) {
         viewModelScope.launch {
             val id = repository.createVehicleWithDefaults(vehicle, spec)

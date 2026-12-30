@@ -680,6 +680,11 @@ fun EditVehicleDialog(
     val scope = rememberCoroutineScope()
     var nickname by remember { mutableStateOf(vehicle.nickname) }
     var vin by remember { mutableStateOf(vehicle.vin) }
+    var licensePlate by remember { mutableStateOf(vehicle.licensePlate) }
+    var paintCode by remember { mutableStateOf(vehicle.paintCode) }
+    var trimCode by remember { mutableStateOf(vehicle.trimCode) }
+    var buildDate by remember { mutableStateOf(vehicle.buildDate) }
+    var gvwr by remember { mutableStateOf(vehicle.gvwr) }
     var yearStr by remember { mutableStateOf(vehicle.year.toString()) }
     var make by remember { mutableStateOf(vehicle.make) }
     var model by remember { mutableStateOf(vehicle.model) }
@@ -780,6 +785,45 @@ fun EditVehicleDialog(
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true
                 )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = licensePlate,
+                        onValueChange = { licensePlate = it.uppercase() },
+                        label = { Text("License Plate") },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = paintCode,
+                        onValueChange = { paintCode = it },
+                        label = { Text("Paint Code / Color") },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = trimCode,
+                        onValueChange = { trimCode = it },
+                        label = { Text("Trim Code") },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = buildDate,
+                        onValueChange = { buildDate = it },
+                        label = { Text("Build Date") },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true
+                    )
+                }
+                OutlinedTextField(
+                    value = gvwr,
+                    onValueChange = { gvwr = it },
+                    label = { Text("GVWR") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
                 OutlinedTextField(
                     value = notes,
                     onValueChange = { notes = it },
@@ -795,6 +839,11 @@ fun EditVehicleDialog(
                         vehicle.copy(
                             nickname = nickname.trim().ifBlank { "$make $model".trim() },
                             vin = vin.trim().uppercase(),
+                            licensePlate = licensePlate.trim().uppercase(),
+                            paintCode = paintCode.trim(),
+                            trimCode = trimCode.trim(),
+                            buildDate = buildDate.trim(),
+                            gvwr = gvwr.trim(),
                             year = yearStr.toIntOrNull() ?: vehicle.year,
                             make = make.trim(),
                             model = model.trim(),

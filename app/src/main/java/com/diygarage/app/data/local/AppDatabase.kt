@@ -24,7 +24,7 @@ import com.diygarage.app.data.local.entity.VehicleSpecEntity
         DiagnosticSnapshotEntity::class,
         PartsInventoryEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {

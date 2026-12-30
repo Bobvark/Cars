@@ -2,6 +2,8 @@ package com.diygarage.app.di
 
 import android.content.Context
 import androidx.room.Room
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.diygarage.app.data.local.AppDatabase
 import com.diygarage.app.data.local.dao.DiagnosticSnapshotDao
 import com.diygarage.app.data.local.dao.MaintenanceTaskDao
@@ -53,7 +55,20 @@ object AppModule {
             context,
             AppDatabase::class.java,
             "diy_garage.db"
-        ).fallbackToDestructiveMigration(false).build()
+        )
+            .addMigrations(MIGRATION_1_2)
+            .fallbackToDestructiveMigration(false)
+            .build()
+    }
+
+    private val MIGRATION_1_2 = object : Migration(1, 2) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE vehicles ADD COLUMN licensePlate TEXT NOT NULL DEFAULT ''")
+            db.execSQL("ALTER TABLE vehicles ADD COLUMN paintCode TEXT NOT NULL DEFAULT ''")
+            db.execSQL("ALTER TABLE vehicles ADD COLUMN trimCode TEXT NOT NULL DEFAULT ''")
+            db.execSQL("ALTER TABLE vehicles ADD COLUMN buildDate TEXT NOT NULL DEFAULT ''")
+            db.execSQL("ALTER TABLE vehicles ADD COLUMN gvwr TEXT NOT NULL DEFAULT ''")
+        }
     }
 
     @Provides fun provideVehicleDao(db: AppDatabase): VehicleDao = db.vehicleDao()
