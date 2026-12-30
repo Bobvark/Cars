@@ -273,18 +273,34 @@
           `;
         }).join('');
       } else if (activeTab === 'specs') {
+        const amazonBtn = (query) => {
+          const url = `https://www.amazon.com/s?k=${encodeURIComponent(query)}`;
+          return `<a href="${url}" target="_blank"><button>Buy on Amazon</button></a>`;
+        };
         const pairs = [
-          ['License Plate', v.licensePlate], ['VIN', v.vin], ['Paint Code', v.paintCode],
-          ['Trim Code', v.trimCode], ['Build Date', v.buildDate], ['GVWR', v.gvwr],
-          ['Oil Weight', spec.oilWeight], ['Oil Capacity', spec.oilCapacityQuarts],
-          ['Oil Filter', spec.oilFilterPart], ['Crush Washer', spec.drainPlugWasherPart],
-          ['Drain Plug', `${spec.drainPlugSizeMm || ''} ${spec.drainPlugTorqueFtLbs || ''}`],
-          ['Wipers', `Driver ${spec.wiperDriverInches || ''} / Pass ${spec.wiperPassengerInches || ''} (${spec.wiperConnectorType || ''})`],
-          ['Engine Air Filter', spec.engineAirFilterPart], ['Cabin Air Filter', spec.cabinAirFilterPart],
-          ['Cabin Filter Location', spec.cabinFilterLocationNote],
-          ['Brake Fluid', spec.brakeFluidType], ['Coolant', spec.coolantType], ['Tires & PSI', spec.tireSizeAndPsi]
+          ['Year / Make / Model', `${v.year} ${v.make} ${v.model} (${v.engine})`, null],
+          ['License Plate', v.licensePlate, null],
+          ['VIN', v.vin, null],
+          ['Paint Code', v.paintCode, null],
+          ['Trim Code', v.trimCode, null],
+          ['Build Date', v.buildDate, null],
+          ['GVWR', v.gvwr, null],
+          ['Oil Weight', spec.oilWeight, spec.oilWeight],
+          ['Oil Capacity', spec.oilCapacityQuarts, null],
+          ['Oil Filter', spec.oilFilterPart, spec.oilFilterPart],
+          ['Crush Washer', spec.drainPlugWasherPart, spec.drainPlugWasherPart],
+          ['Drain Plug', `${spec.drainPlugSizeMm || ''} ${spec.drainPlugTorqueFtLbs || ''}`.trim(), null],
+          ['Wipers', `Driver ${spec.wiperDriverInches || '—'} / Pass ${spec.wiperPassengerInches || '—'}${spec.wiperRearInches ? ' / Rear ' + spec.wiperRearInches : ''} (${spec.wiperConnectorType || ''})`, `${v.year} ${v.make} ${v.model} windshield wiper blades`],
+          ['Engine Air Filter', spec.engineAirFilterPart, spec.engineAirFilterPart || `${v.year} ${v.make} ${v.model} engine air filter`],
+          ['Cabin Air Filter', spec.cabinAirFilterPart, spec.cabinAirFilterPart || `${v.year} ${v.make} ${v.model} cabin air filter`],
+          ['Cabin Filter Location', spec.cabinFilterLocationNote, null],
+          ['Brake Fluid', spec.brakeFluidType, `${spec.brakeFluidType || ''} brake fluid`.trim()],
+          ['Coolant', spec.coolantType, spec.coolantType],
+          ['Tires & PSI', spec.tireSizeAndPsi, null]
         ].filter(x => x[1] && String(x[1]).trim() !== '');
-        tabBody = `<div class="card"><table>${pairs.map(([k, val]) => `<tr><th>${k}</th><td>${val}</td></tr>`).join('')}</table></div>`;
+        tabBody = `<div class="card"><table>${pairs.map(([k, val, amz]) =>
+          `<tr><th>${k}</th><td>${val}</td><td style="text-align:right;">${amz ? amazonBtn(amz) : ''}</td></tr>`
+        ).join('')}</table></div>`;
       } else if (activeTab === 'obd2') {
         tabBody = snaps.length ? snaps.map(s => `
           <div class="card">
